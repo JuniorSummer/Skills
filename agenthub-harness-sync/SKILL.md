@@ -85,6 +85,16 @@ git cat-file -e "main:<分支新增的文件路径>"   # 存在=已合入，可�
 - 合并后才会收敛。2026-10-05~10-14 就堆了 6 条这种分支
 - 排查手法：`git diff --stat main origin/<分支>:manifests/hermes-cron.md` —— 有差异 = 没合
 
+## 记忆提升（2026-11-01 起，自动）
+
+`memory/merged/` 里未评审的提案会被**自动提升**进 canonical memory（与 AGENTS.md 提案一样走周期自动合并）：
+
+- 分流：`scope: project/…` → `memory/projects/<slug>.md`；其余 → `memory/MEMORY.md`（新增 `## Promoted proposals` 段，机器追加，需定期归并）
+- 提案上写 `reviewed_at` + `review_outcome: promoted`；按 `id` 幂等（canonical 里已有该 id 就只打标）
+- 跳过：`kind: import-review`（评审队列不是事实）、含密钥的内容、无 content 的
+- **当天合并的留一天窗口**（`merged_at` 是今天就跳过），次日 18:00 才提升
+- 关掉：`--no-promote`
+
 ## 提案生命周期（2026-11-01 起，两段式）
 
 `memory/inbox/`（待合并）→ `memory/merged/`（已合并、只读历史）

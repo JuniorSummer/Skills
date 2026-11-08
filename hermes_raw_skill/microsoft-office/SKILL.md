@@ -30,8 +30,11 @@ Pick the format, then read its reference with `skill_view` before working:
 | `.pptx` | `references/powerpoint.md` | pitch decks, brand-template decks, chart refreshes, speaker notes, slide PNGs |
 | `.xlsx`, `.csv` | `references/excel.md` | styled multi-sheet workbooks, formulas, charts, CSV conversion, row/column restructures |
 
-Deeper notes: `references/revisions-and-comments.md` (Word review markup) and
-`references/restructuring.md` (Excel reference shifting).
+Deeper notes: `references/revisions-and-comments.md` (Word review markup),
+`references/restructuring.md` (Excel reference shifting), and
+`references/pptx-brand-template.md` (reverse-engineer a brand deck's colors,
+fonts and logo, then build an editable template — includes python-pptx
+gotchas and what QuickLook previews silently fail to draw).
 
 - Not for `.doc`/`.ppt`/`.xls`: convert first with
   `soffice --headless --convert-to docx|pptx|xlsx old-file` when LibreOffice is installed.
