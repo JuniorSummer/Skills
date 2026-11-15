@@ -8,9 +8,6 @@ Hermes Agent 自定义技能集合。本仓库存储 Hermes Agent 在使用过�
 
 | 技能 | 描述 | 创建日期 |
 |------|------|---------|
-| [agenthub-harness-sync](./agenthub-harness-sync/) | Use when AgentHub sync or harness proposals are in scope. | 2026-11-01 |
-| [cron-job-failure-diagnosis](./cron-job-failure-diagnosis/) | Diagnose cron job failures by checking job status, analyzing output logs, and identifying root cause (script vs LLM vs delivery). | 2026-11-07 |
-| [github-api-automation](./github-api-automation/) | 无 gh CLI 时用 GitHub REST API 自动建 PR、合并、清理分支。 | 2026-11-07 |
 
 ## 📦 外部安装的 Skills
 
@@ -49,4 +46,4 @@ Hermes Agent 自带的预装 skills 位于 [hermes_raw_skill/](./hermes_raw_skil
 详见 [hermes_raw_skill/README.md](./hermes_raw_skill/README.md)。
 
 ---
-*自动同步自 Hermes Agent skills 目录，最后更新: 2026-11-08 22:01*
+*自动同步自 Hermes Agent skills 目录，最后更新: 2026-11-15 22:01*
