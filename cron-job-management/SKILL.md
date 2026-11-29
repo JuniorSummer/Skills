@@ -61,6 +61,7 @@ hermes cron ...   # 或用 cronjob_manage action=create
 - 验收：改完重读 `jobs.json` 统计 `model`/`provider` 计数（应等于任务总数），并 diff 备份确认除 model/provider 外**没有别的字段被改动**。不要用 `cronjob_manage action=run` 去验模型 —— 会吃掉档期（见下「补跑」陷阱）。
 
 ## 陷阱（补跑 / 状态字段）
+- **`hermes cron run <id>` 不推诿 `next_run_at`（2026-11 实测）**：08:07 手动补跑后，`next_run_at` 仍是当天 08:30/09:00，到点会**再跑一次** → 用户收到重复推送。补跑后直接读 `jobs.json` 的 `next_run_at`：若仍落在今天且未过点，就是会重复；不想重复只能临时 pause 到次日，或改日程重锚。（注意与下面「旧 cronjob_manage 会吃掉次日档期」的行为相反，勿混用结论。）
 - **手动补跑会占用「次日档期」**：`cronjob_manage action=run` 触发的那次执行，会被记在该任务 `next_run_at` 对应的档期上（通常是**次日**同一时刻），于是次日那一档被判为「已完成」而被调度器跳过 → **补跑当天有推送、第二天同一个推送凭空消失**，`next_run_at` 直接跳到后天。用户会来问「为什么早上没有结果」。判别（只读）：
   ```bash
   python3 -c "import sqlite3;c=sqlite3.connect('/root/.hermes/cron/executions.db');[print(r) for r in c.execute('select job_id,source,scheduled_instant,started_at,status from executions order by rowid desc limit 12')]"

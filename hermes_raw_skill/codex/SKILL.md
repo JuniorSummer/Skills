@@ -96,22 +96,39 @@ Use process boundaries as the safety layer instead: explicit `workdir`, clean gi
 status before launch, narrow task prompts, `git diff` review, targeted tests, and
 human/agent confirmation before committing broad changes.
 
-## macOS Sandbox Limits (verified)
+## Resume an existing session (including Codex Desktop threads)
 
-- Under `--sandbox workspace-write`, **`hdiutil attach` fails** with
-  `hdiutil: attach failed - 设备未配置` (the sandbox grants no access to disk
-  devices). Writes to `.git/index.lock` can also be refused. Symptom looks like a
-  broken installer, but it is the sandbox.
-- For disk-image / installer work (mount, copy an `.app` into `/Applications`),
-  use `--sandbox danger-full-access` plus `--add-dir <dir>` to widen the writable
-  roots. `/Applications` is `drwxrwxr-x root:admin`, so an admin user copies into
-  it without sudo.
-- Steps needing an admin password (e.g. Docker Desktop's first launch, which
-  installs `DockerHelper.app` privileged helper) can never be done by Codex —
-  forbid `sudo` in the prompt and require it to stop and report instead.
-- Always verify the result yourself afterwards (`codesign --verify --deep --strict`,
-  `spctl --assess --type execute -vv`, file size, mount residue); Codex's own
-  "RESULT:" line is a self-report.
+Codex Desktop and the CLI share `~/.codex/sessions/<YYYY>/<MM>/<DD>/rollout-*.jsonl`, so a desktop
+thread can be continued headlessly by UUID:
+
+```bash
+codex exec resume -m <model> -c 'model_reasoning_effort="high"' \
+  --dangerously-bypass-approvals-and-sandbox --skip-git-repo-check \
+  -o /path/last-message.md - < /path/prompt.txt      # '-' reads the prompt from stdin
+```
+
+- Map a thread *name* to its id with `grep <name> ~/.codex/session_index.jsonl`.
+- **`resume` does NOT accept `-C`/`--cd`** (`error: unexpected argument '-C'`); only `exec` has it.
+  Set the working directory with the process cwd instead — it also sets `workdir:` in the banner.
+  Accepted on `resume`: `-m`, `-c key=value`, `--dangerously-bypass-approvals-and-sandbox`,
+  `--skip-git-repo-check`, `-o/--output-last-message`, `--json`, `--ephemeral`, `-i/--image`, `--last`.
+- **`resume` forks into a NEW session file; it does not append to the original thread.** Verified on
+  0.169: resuming a desktop thread (`01a222fd…`) wrote a fresh `rollout-…-<new-uuid>.jsonl` whose
+  `session_meta` has `originator: codex_exec`, `source: exec`, and the new UUID printed in the banner.
+  The desktop UI keeps showing the old (interrupted) thread with nothing new in it — so the work is
+  done but looks unfinished in the app. Tell the user, and expect a parallel manual "继续" in the app
+  to redo the same work in the same workspace (snapshot the finished outputs first).
+- Unattended runs are otherwise normal: the same session id keeps being printed.
+- Rate-limit state is in the rollout's `token_count` events (`rate_limits.primary.resets_at`,
+  epoch seconds), and a limit abort shows up as `task_complete` with `error.codex_error_info =
+  usage_limit_exceeded`.
+
+For an unattended continuation (e.g. waiting for a quota window to reset), don't run codex inside a
+cron script in the foreground: launch it detached (`Popen(..., start_new_session=True)`, stdout to a
+log file, a wrapper `bash` that writes `$?` to an `exit_code` file), then poll with a later status
+script that reports `-o` last-message plus any `usage limit` in the log and relaunches on limit
+failures. One-shot cron jobs at launch/check times beat a single long-running job (cron script
+timeout defaults to 3600 s).
 
 ## PR Reviews
 
