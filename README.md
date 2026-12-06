@@ -8,8 +8,11 @@ Hermes Agent 自定义技能集合。本仓库存储 Hermes Agent 在使用过�
 
 | 技能 | 描述 | 创建日期 |
 |------|------|---------|
-| [cron-job-failure-diagnosis](./cron-job-failure-diagnosis/) | Diagnose cron job failures by checking job status, analyzing output logs, and identifying root cause (script vs LLM vs delivery). | 2026-11-23 |
-| [cron-job-management](./cron-job-management/) | 管理/创建/审计定时任务。model/provider 用 hermes cron edit CLI 设置。 | 2026-11-24 |
+| [cron-job-management](./cron-job-management/) | 管理/创建/审计定时任务。model/provider 用 hermes cron edit CLI 设置。 | 2026-12-04 |
+| [cron-script-output-handling](./cron-script-output-handling/) | Cron Job 脚本输出处理模式 - 控制是否让 LLM 处理脚本输出，还是直接发送原始输出 | 2026-12-03 |
+| [github-api-automation](./github-api-automation/) | 无 gh CLI 时用 GitHub REST API 自动建 PR、合并、清理分支。 | 2026-12-03 |
+| [promotion-campaign-deck](./promotion-campaign-deck/) | 竞聘/述职汇报材料：三级结构、章节命名、论证方式。 | 2026-12-03 |
+| [spreadsheet-to-mini-app](./spreadsheet-to-mini-app/) | 把业务 Excel 表逆向成规则，交付手机端设计稿+可点原型。 | 2026-12-04 |
 
 ## 📦 外部安装的 Skills
 
@@ -48,4 +51,4 @@ Hermes Agent 自带的预装 skills 位于 [hermes_raw_skill/](./hermes_raw_skil
 详见 [hermes_raw_skill/README.md](./hermes_raw_skill/README.md)。
 
 ---
-*自动同步自 Hermes Agent skills 目录，最后更新: 2026-11-29 22:01*
+*自动同步自 Hermes Agent skills 目录，最后更新: 2026-12-06 22:01*

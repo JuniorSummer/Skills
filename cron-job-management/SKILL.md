@@ -22,11 +22,14 @@ source: self-generated
    批量改全部任务：先从 `jobs.json` 读出全部 id 再 `for` 循环调 CLI（单次不会自动全改），改前先 `cp jobs.json jobs.json.bak-$(date +%Y%m%d-%H%M%S)` 备份。注意模型 id 小写带点（`deepseek-v4.1-flash`），别照抄用户口述的 `DeepSeek V4.1`。其他 profile（如 xiaoxia）的 jobs.json 是独立文件，除非用户明确要求否则不动——先数一下各 profile 的 job 数量再决定。
    `hermes cron edit --help` 注明 model/provider 是 user-owned、agent 的 cronjob 工具无法设置 —— 只能走 CLI。
 4. **改其他字段**（prompt/schedule/name/deliver/script/skills 等）：`cronjob_manage action=update` 或 `hermes cron edit`。
-5. **验证落地**：重新 list，或直接解析存储文件确认字段：`~/.hermes/cron/jobs.json` 顶层 `jobs` 列表，每个 job 对象顶层就是 `model`/`provider` 字段。
+5. **验证落地**：重新 list，或直接解析存储文件确认字段。`jobs.json` 顶层 `jobs` 是 **list**，工具返回的 `job_id` 在文件里叫 **`id`**（不是 `job_id`，按 `job_id` 取值会 KeyError）；`model`/`provider`/`reasoning_effort`/`deliver`/`origin` 都是对象顶层字段：
+   ```bash
+   python3 -c "import json;j=[x for x in json.load(open('cron/jobs.json'))['jobs'] if x['id']=='<id>'][0];print(json.dumps({k:j.get(k) for k in ('model','provider','reasoning_effort','deliver','origin','next_run_at')},ensure_ascii=False))"
+   ```
 
 ## 存储与文件
 - 任务定义：`~/.hermes/cron/jobs.json`
-- 执行记录：`~/.hermes/cron/executions.db`
+- 执行记录：`~/.hermes/cron/executions.db`，表 `executions` 的列是 `id/job_id/source/status/started_at/finished_at/error/delivery_outcome/scheduled_instant`（**没有 `delivered_at`**；投递是否成功看 `delivery_outcome='delivered'`）
 - 输出：`~/.hermes/cron/output/<job_id>/`
 
 ## 静默巡检任务（no_agent，推荐用于健康监控）
@@ -51,6 +54,21 @@ hermes cron ...   # 或用 cronjob_manage action=create
 两个关键坑：
 - **`❌`/`⚠️` 不能裸匹配**：正常内容里也会出现（如“❌ 已下榜”、“⚠️ 注意事项”），必须精确匹配错误语义，否则误报一堆。
 - **门控跳过（`wakeAgent=false`）的任务无法从输出验证送达**：脚本自己直推平台的（如伦敦金价格），输出只有一行 gate 说明，巡检只能标注“无法验证”，别当故障报。
+
+## 验证投递通道（不牺牲长期任务的档期）
+
+用户说「这条任务要推到 X 通道，十分钟后测一下」时按这个顺序做：
+
+1. **先确认长期任务该绑哪**：`deliver=origin` 时看 `origin` 字段里绑的 `{platform, chat_id}` 是否就是用户说的那个会话（如 `{"platform":"weixin","chat_id":"o9cq…@im.wechat"}`）——对得上就不用改，直接告诉用户「已经指向这个通道」。要显式指定就用 `platform:chat_id`（微信是 `weixin:<chat_id>`，**大小写敏感**）。
+2. **另建一次性测试 job**，不要动长期任务：`schedule='in 10m'`（别手算 ISO 时间），prompt 自述「这是通道投递测试，收到即说明该任务以后会推到这里」，同样用 CLI 补钉 model/provider。
+3. **绝不对长期任务用 `action=run` / `hermes cron run` 来测通道** —— 会吃掉次日档期或造成重复推送（见「陷阱（补跑）」）。测试必须用独立的一次性 job。
+4. **等它自然跑完再验，别猜**：后台轮询 `jobs.json` 的 `last_status` 变非空（`sleep` 循环 + `notify=true`），再查真实投递回执：
+   ```bash
+   python3 -c "import sqlite3;c=sqlite3.connect('cron/executions.db');cols=[r[1] for r in c.execute('pragma table_info(executions)')];[print(dict(zip(cols,r))) for r in c.execute('select * from executions where job_id=? order by rowid desc limit 1',('<id>',))]"
+   ```
+   判据：`status='completed'` **且 `delivery_outcome='delivered'`**。`last_status=ok` 只说明任务跑完，不代表平台收下了；回复用户时引用 `delivery_outcome`，别只报 ok。
+5. `cronjob_manage` 返回的 guidance 会把目标 chat_id **小写化**显示（微信 id 大小写敏感）——以 `jobs.json` 里实际存的 `deliver` 为准，回复时给核对过大小写的值，别照着 guidance 的小写串去改真任务。
+6. 测试 job 是一次性的，跑完不再触发；删不删问用户，别顺手删掉验证证据。
 
 ## 验证模型可用性（改 model 前后都值得做）
 - 候选模型清单：`~/.hermes/provider_models_cache.json`（键 = provider，`models` 数组）。opencode-go 的一条里能看到 `glm-5.3-flash` 等。缓存可能过时，直接打一次 API 最可靠。

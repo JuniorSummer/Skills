@@ -116,6 +116,29 @@ if __name__ == "__main__":
 | `wakeAgent: false` | 完全跳过 LLM，零成本 | 无法格式化、无错误处理 |
 | Prompt 指令法 | LLM 可做格式化/错误处理 | 仍有 token 消耗，LLM 可能偶尔添加多余内容 |
 
+## 变更监控类任务（版本发布 / changelog / 榜单）
+
+「盯一个源，有新东西才详细报」是最常见的定时任务形态。三个必须处理的点：
+
+1. **首次运行只建基线，不要刷屏**：状态文件不存在时只记录当前全部条目并输出一
+   行「已建立基线」，不要把历史 N 个版本一次性推出去。
+2. **去重靠状态文件**：`~/.hermes/state/<name>.json` 存已知 ID/tag 集合，每次
+   取差集；写完先写临时文件再 `os.replace`，避免半写。
+3. **“没更新”要推还是静默，听用户的**：默认看门狗是「空输出 = 不推」，但用户
+   可能明确要求每天都要看到一行。此时输出 `无` + 当前最新版本与日期，而不是
+   一片空白，同时把“无更新”和“数据源异常”区分开（后者推 `⚠️ 数据源异常：HTTP xxx`）。
+
+输出容量：一次最多展开 3 个版本、每节最多 6 条，并附详情链接；不做限制会
+把一条推送变成一整页 changelog。
+
+创建这类任务时直接用 CLI 的 `--no-agent`（脚本 stdout 直出，不经 LLM），比在
+脚本末尾打印 `{"wakeAgent": false}` 更干净：
+
+```bash
+hermes cron create "0 9 * * *" "输出脚本 stdout" --name "<名称>" \
+  --script <script.py> --no-agent --deliver "feishu:<chat_id>"
+```
+
 ## 使用场景
 
 | 场景 | 方法 |
@@ -123,20 +146,8 @@ if __name__ == "__main__":
 | 简单数据推送（如天气、股价） | 添加 `{"wakeAgent": false}` |
 | 脚本输出需要轻微格式化或错误处理 | Prompt 指令法 |
 | 需要 LLM 分析/总结的数据 | 保留默认行为 |
-| no_agent 任务（no_agent=True 的 cron job） | **不要加 wakeAgent 标记**（见下） |
-
-## no_agent 任务禁止 wakeAgent 标记（踩坑）
-
-`no_agent=True` 的任务里，脚本 stdout 末尾若带 `{"wakeAgent": false}`，调度器会把它解析为
-「脚本已自行发送」→ `delivery_outcome=suppressed`、Output 文件只留 "Status: silent
-(wakeAgent=false)"，**飞书什么都收不到**，但 `last_status=ok` 状态毫无异常。
-
-判别：查 `~/.hermes/cron/executions.db` 的 `delivery_outcome` 字段，`suppressed` 即此坑；
-Output 文件（`~/.hermes/cron/output/<job_id>/`）里只有状态头、没有消息正文也是信号。
-
-修复：删掉脚本里 `print('{"wakeAgent": false}')` 那行即可 —— no_agent 模式下 stdout
-本来就原样投递，标记是多余且有害的。
 | 需要 LLM 格式化但信息丢失 | 修复脚本或调整 prompt |
+| 监控外部源（release/changelog/榜单）变化 | 状态文件去重 + `--no-agent`；无更新按用户要求推「无」或静默 |
 
 ## 相关技能
 

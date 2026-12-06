@@ -158,6 +158,24 @@ each with `vision_analyze`. When either tool is missing the script exits
 the JSON outline from `pptx_read.py`, which verifies content and
 structure, just not visuals.
 
+## macOS without Office: the qlmanage preview path
+
+When `soffice` is absent and the machine has no PowerPoint/Keynote (common on a
+managed Mac), `pptx_render.py` degrades to content-only verification. You can
+still see each slide: QuickLook renders the **first slide** of a .pptx, so build
+one throwaway deck per layout and thumbnail each one.
+
+```bash
+mkdir -p prev && rm -f prev/*.png
+for n in cover table timeline; do python3 -c "import build; build.one('$n')"; done   # one deck per slide
+for f in prev/*.pptx; do qlmanage -t -s 1600 -o prev "$f" >/dev/null 2>&1; done
+```
+
+Then `vision_analyze` each PNG. Full recipe, the exact subset of features
+QuickLook silently drops (gradients, `prstGeom=wave`, chart `dPt` point colors,
+hidden axes) and how to strip read-only embedded fonts: see
+[references/macos-preview-and-fonts.md](references/macos-preview-and-fonts.md).
+
 ## Converting to PDF
 
 If LibreOffice is installed, export the finished deck to PDF directly:
@@ -198,6 +216,19 @@ say so rather than approximating.
   with a clear message (add a textbox instead).
 - Hyperlinks apply to whole runs; `--hyperlink` links every run
   containing the given text on that slide.
+- **QuickLook thumbnails are not a faithful renderer**: `qlmanage` draws
+  rectangles, ovals, text and pictures, but silently omits `a:gradFill`,
+  preset geometry other than basic shapes (e.g. `prstGeom prst="wave"`),
+  chart per-point styling (`<c:dPt>`) and hidden axes. A blank area in the
+  thumbnail can mean "unsupported by QuickLook", not "missing from the
+  deck" — confirm by grepping the slide/chart XML before redesigning.
+  Prefer solid fills and oval arcs when the deck will be reviewed through
+  QuickLook, since those render everywhere.
+- **Embedded read-only fonts block the file with a dialog** ("此文档中包含…
+  只读嵌入式字体…未加载", typically `PingFang SC`): the deck carries
+  `ppt/fonts/*.fntdata` plus `<p:embeddedFontLst>`. Strip both to silence it
+  and shrink the file — see the reference file above; verify the result
+  still opens and keeps every slide.
 - The default python-pptx template is 4:3; the create script sets 16:9
   unless the spec says otherwise. Custom templates keep their own size.
 - Layout indexes vary by template. For brand templates, list layout names
